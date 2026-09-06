@@ -25,7 +25,7 @@ tectonic main.tex
       specificity 0.303 at 90 % sensitivity; leave-one-site-out mean 0.722; permutation null
       0.529 ± 0.032; seed stability sd 0.006; Bland–Altman LoA span 7.79 → quoted as 7.8 g/dL.
       Re-verified 2026-09-01 after the third deduplication pass; `verify_paper_numbers.py`
-      now asserts 53 claims and exits 0.
+      now asserts 62 claims and exits 0.
 - [x] **Corresponding-author email in the title block** — `zcemphh@ucl.ac.uk`.
 - [x] **Acknowledgements resolved** — the empty section was removed
       (commit e196b55); the *Use of generative AI* declaration remains. Add a

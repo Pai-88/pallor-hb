@@ -197,15 +197,16 @@ two photographs. Neither file hashing nor bounding-box pixel comparison detects 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{../results/fig14_dedup_sets.png}
-\caption{The deduplication grain and its consequence for evaluation. \emph{Left:} the three passes
-are strictly nested rather than overlapping, so this is an Euler nest and not a Venn diagram;
-circle area is proportional to count. The near-coincidence of the $498$ and $479$ rings shows how
-little the re-encode pass adds once byte-identical copies are removed, and how much the alignment
-pass removes after it. \emph{Right:} the $80$ duplicate clusters merged by the alignment pass,
-classified by whether a cluster spans more than one hospital and whether it carries more than one
-haemoglobin value; circle areas and their intersection are proportional to the counts they carry.
-$59$ of the $80$ clusters are both, which is why grouping folds by collection site does not remove
-the leakage --- the copies disagree both about which site they came from and about the label.}
+\caption{How the dataset shrinks, and why the repeats defeat a site-wise split.
+\emph{Left:} each pass removes a different kind of repeat, and bar length is the number of files
+still standing. The passes are nested rather than overlapping --- each is a refinement of the one
+before --- so a funnel, not a Venn, is the honest picture. The re-encode pass removes only $19$
+files once byte-identical copies are gone, while the alignment pass removes $96$. \emph{Right:}
+the $80$ groups of repeated photographs the alignment pass merges, classified by whether a group
+appears under more than one hospital and whether it carries more than one haemoglobin value;
+circle areas and their intersection are proportional to the counts. $59$ of the $80$ are both,
+which is why grouping folds by collection site does not remove the leakage --- the copies disagree
+both about which site they came from and about the label.}
 \label{fig:dedup-sets}
 \end{figure}
 

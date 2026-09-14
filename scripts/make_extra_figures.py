@@ -354,36 +354,41 @@ def shifted_duplicate_figure(root, out_path):
 
 
 def dedup_venn_figure(results_dir, out_path):
-    """fig14: the deduplication grain, and what the shifted duplicates do to a split.
+    """fig14: what each deduplication pass removes, and what the repeats do to a split.
 
-    Left panel is an Euler nest, not a Venn: the four grains are strictly nested,
-    each pass a refinement of the one before, and circle area is proportional to
-    the count. Right panel is a true two-set Venn over the clusters the third pass
-    merges; circle areas and their intersection are solved to be proportional to
-    the counts they carry.
+    Left is a funnel, not a Venn: the passes are nested, each one a refinement of
+    the last, so the honest picture is how much each removes. Right is a true
+    two-set Venn over the repeat groups the alignment pass merges; circle areas
+    and their intersection are solved to be proportional to the counts.
     """
     import csv
     import json
     import math
     import pathlib
 
-    import numpy as np
-    from matplotlib.patches import Circle
+    from matplotlib.patches import Circle, FancyArrow, Rectangle
 
-    from pallor_hb.plots import _style, INK, GREY, BLUE, VERMILLION, GREEN, ORANGE
+    from pallor_hb.plots import _style, INK, GREY, BLUE, VERMILLION, GREEN
     plt = _style()
 
+    MUTED = "#5F6A72"
     results_dir = pathlib.Path(results_dir)
-    summary = json.loads((results_dir / "cp_anemic_summary.json").read_text())["dataset"]
-    n_files = 710
-    grains = [
-        (n_files,                          "image files as distributed",       GREY),
-        (summary["distinct_by_sha"],       "after byte-identical merge",       ORANGE),
-        (summary["distinct_thumbnail"],    "after re-encode merge",            BLUE),
-        (summary["distinct_perceptual"],   "distinct photographs",             GREEN),
+    ds = json.loads((results_dir / "cp_anemic_summary.json").read_text())["dataset"]
+
+    n0 = ds["metadata_rows"]
+    n1, n2, n3 = ds["distinct_by_sha"], ds["distinct_thumbnail"], ds["distinct_perceptual"]
+
+    steps = [
+        (n0, "image files as distributed", GREY, None, None),
+        (n1, "remain", BLUE,
+         f"−{n0 - n1}", "exact copies — the same file saved twice"),
+        (n2, "remain", BLUE,
+         f"−{n1 - n2}", "re-saved copies — the same picture, compressed again"),
+        (n3, "distinct photographs", GREEN,
+         f"−{n2 - n3}", "shifted copies — the same photo, nudged a few pixels"),
     ]
 
-    # --- clusters the third pass merges, from the verified pair list -------------
+    # ---- repeat groups the alignment pass merges, from the verified pair list ----
     rows = list(csv.DictReader(open(results_dir / "pass3_pairs.csv")))
     merged = [r for r in rows if float(r["aligned_diff"]) < 3.0]
     parent = {}
@@ -407,50 +412,58 @@ def dedup_venn_figure(results_dir, out_path):
             g = r[f"group_{s}"]
             sites.setdefault(g, set()).add(r[f"site_{s}"])
             hbs.setdefault(g, set()).add(float(r[f"hb_{s}"]))
-    clus_sites, clus_hbs = {}, {}
+    cs, ch = {}, {}
     for g in sites:
         c = find(g)
-        clus_sites.setdefault(c, set()).update(sites[g])
-        clus_hbs.setdefault(c, set()).update(hbs[g])
-    cross = {c for c in clus_sites if len(clus_sites[c]) > 1}
-    conflict = {c for c in clus_hbs if len(clus_hbs[c]) > 1}
-    n_total = len(clus_sites)
-    n_cross, n_conf = len(cross), len(conflict)
+        cs.setdefault(c, set()).update(sites[g])
+        ch.setdefault(c, set()).update(hbs[g])
+    cross = {c for c in cs if len(cs[c]) > 1}
+    conflict = {c for c in ch if len(ch[c]) > 1}
+    n_total, n_cross, n_conf = len(cs), len(cross), len(conflict)
     n_both = len(cross & conflict)
+    n_cross_only, n_conf_only = n_cross - n_both, n_conf - n_both
     n_neither = n_total - len(cross | conflict)
 
-    fig, (axL, axR) = plt.subplots(1, 2, figsize=(11.0, 4.6))
+    fig = plt.figure(figsize=(12.2, 5.3))
+    axL = fig.add_axes([0.045, 0.10, 0.44, 0.74])
+    axR = fig.add_axes([0.565, 0.10, 0.40, 0.74])
 
-    # ---------------------------------------------------------------- left panel
-    scale = 1.0 / math.sqrt(n_files)
-    angles = [72, 30, -12, -58]
-    for (n, label, colour), ang in zip(grains, angles):
-        r = math.sqrt(n) * scale
-        axL.add_patch(Circle((0, 0), r, facecolor=colour, edgecolor="white",
-                             lw=1.4, alpha=0.30 if n != grains[-1][0] else 0.55,
-                             zorder=n_files - n))
-        axL.add_patch(Circle((0, 0), r, facecolor="none", edgecolor=colour,
-                             lw=1.6, zorder=900))
-        th = math.radians(ang)
-        x0, y0 = r * math.cos(th), r * math.sin(th)
-        x1, y1 = 1.30, y0 + (0.10 if ang > 0 else -0.06)
-        axL.plot([x0, x1 - 0.02], [y0, y1], color=GREY, lw=0.8, zorder=950)
-        axL.plot([x0], [y0], marker="o", ms=3.0, color=colour, zorder=960)
-        axL.text(x1 + 0.44, y1, f"{n}", fontsize=12.5, fontweight="semibold",
-                 color=INK, va="center", ha="right", zorder=960)
-        axL.text(x1 + 0.60, y1, label, fontsize=9.2, color="#5F6A72",
-                 va="center", ha="left", zorder=960)
+    # ------------------------------------------------------- left panel: funnel
+    BAR_H, GAP = 0.52, 1.0
+    COL_NUM, COL_TXT = n0 * 1.17, n0 * 1.20   # fixed label columns, no collisions
+    for i, (n, kept_label, colour, removed, why) in enumerate(steps):
+        y = -i * GAP
+        axL.add_patch(Rectangle((0, y - BAR_H / 2), n0, BAR_H, facecolor="#F0F2F4",
+                                edgecolor="none", zorder=1))
+        axL.add_patch(Rectangle((0, y - BAR_H / 2), n, BAR_H, facecolor=colour,
+                                alpha=0.80 if colour is not GREEN else 0.92,
+                                edgecolor="none", zorder=2))
+        axL.text(COL_NUM, y, f"{n}", fontsize=13, fontweight="bold", color=INK,
+                 va="center", ha="right", zorder=5)
+        axL.text(COL_TXT, y, kept_label, fontsize=9.4, color=MUTED,
+                 va="center", ha="left", zorder=5)
+        if removed is not None:
+            ymid = y + GAP / 2
+            axL.add_patch(FancyArrow(n0 * 0.030, ymid + 0.20, 0, -0.30,
+                                     width=0.5, head_width=12, head_length=0.12,
+                                     length_includes_head=True,
+                                     facecolor=VERMILLION, edgecolor="none", zorder=6))
+            axL.text(n0 * 0.175, ymid + 0.045, removed, fontsize=11,
+                     fontweight="bold", color=VERMILLION, va="center", ha="right", zorder=6)
+            axL.text(n0 * 0.195, ymid + 0.045, why, fontsize=9.0,
+                     color=MUTED, va="center", ha="left", zorder=6)
 
-    axL.set_xlim(-1.12, 3.15)
-    axL.set_ylim(-1.18, 1.30)
-    axL.set_aspect("equal")
+    axL.set_xlim(-12, n0 * 1.80)
+    axL.set_ylim(-3 * GAP - 0.85, 0.60)
     axL.axis("off")
-    axL.text(-1.12, -1.13,
-             f"Nested, so not a Venn. Area is proportional to count; "
-             f"{n_files - grains[-1][0]} of {n_files} files are repeats.",
-             fontsize=8.6, color="#5F6A72", ha="left", va="bottom")
+    axL.text(0, 0.52, f"Every pass removes repeats. Bar length is the number of files left.",
+             fontsize=9.0, color=MUTED, ha="left", va="bottom")
+    axL.text(0, -3 * GAP - 0.80,
+             f"{n0 - n3} of the {n0} files ({(n0 - n3) / n0:.0%}) are repeats of a photograph "
+             f"already in the set.",
+             fontsize=9.2, color=INK, ha="left", va="bottom")
 
-    # --------------------------------------------------------------- right panel
+    # --------------------------------------------------------- right panel: Venn
     def lens(r1, r2, d):
         if d >= r1 + r2:
             return 0.0
@@ -462,63 +475,70 @@ def dedup_venn_figure(results_dir, out_path):
                             (d - r1 + r2) * (d + r1 + r2))
         return a + b - c
 
-    r1 = math.sqrt(n_cross / math.pi)
-    r2 = math.sqrt(n_conf / math.pi)
+    r1, r2 = math.sqrt(n_cross / math.pi), math.sqrt(n_conf / math.pi)
     lo, hi = abs(r1 - r2) + 1e-9, r1 + r2
-    for _ in range(200):                       # solve centre distance for the true overlap
+    for _ in range(200):
         mid = 0.5 * (lo + hi)
-        if lens(r1, r2, mid) > n_both:
-            lo = mid
-        else:
-            hi = mid
+        lo, hi = (mid, hi) if lens(r1, r2, mid) > n_both else (lo, mid)
     d = 0.5 * (lo + hi)
-
     cx1, cx2 = -d / 2, d / 2
-    axR.add_patch(Circle((cx1, 0), r1, facecolor=BLUE, alpha=0.34,
-                         edgecolor=BLUE, lw=1.6))
-    axR.add_patch(Circle((cx2, 0), r2, facecolor=VERMILLION, alpha=0.34,
-                         edgecolor=VERMILLION, lw=1.6))
 
-    axR.text((cx1 - r1 + cx2 - r2) / 2 - 0.15, 0, f"{n_cross - n_both}",
-             fontsize=13, fontweight="semibold", color=INK, ha="center", va="center")
-    axR.text(0, 0, f"{n_both}", fontsize=17, fontweight="bold",
-             color=INK, ha="center", va="center")
-    axR.text((cx1 + r1 + cx2 + r2) / 2 + 0.15, 0, f"{n_conf - n_both}",
-             fontsize=13, fontweight="semibold", color=INK, ha="center", va="center")
+    axR.add_patch(Circle((cx1, 0), r1, facecolor=BLUE, alpha=0.30, edgecolor=BLUE, lw=1.7))
+    axR.add_patch(Circle((cx2, 0), r2, facecolor=VERMILLION, alpha=0.30,
+                         edgecolor=VERMILLION, lw=1.7))
 
     top = max(r1, r2)
-    axR.text(cx1 - r1 * 0.55, top + 0.30, "spans more than\none hospital",
+    axR.text(cx1 - r1 * 0.62, top + 0.26, "found under\nmore than one hospital",
              fontsize=9.6, color=BLUE, ha="center", va="bottom", linespacing=1.35)
-    axR.text(cx2 + r2 * 0.55, top + 0.30, "carries conflicting\nhaemoglobin values",
+    axR.text(cx2 + r2 * 0.62, top + 0.26, "carrying more than one\nhaemoglobin value",
              fontsize=9.6, color=VERMILLION, ha="center", va="bottom", linespacing=1.35)
 
-    axR.text(0, -top - 0.34,
-             f"{n_both} of {n_total} duplicate clusters are both "
-             f"({n_both / n_total:.0%}); {n_neither} are neither",
-             fontsize=8.8, color="#5F6A72", ha="center", va="top")
+    axR.text(0, 0.30, f"{n_both}", fontsize=22, fontweight="bold", color=INK,
+             ha="center", va="center")
+    axR.text(0, -0.42, "both", fontsize=9.6, color=INK, ha="center", va="center")
+
+    # the two crescents are too thin for text: label them outside with leaders
+    for count, gloss, xtip, xlab, colour in (
+        (n_cross_only, "two hospitals,\none Hb value", cx1 - r1 + 0.22, cx1 - r1 - 1.45, BLUE),
+        (n_conf_only, "one hospital,\ntwo Hb values", cx2 + r2 - 0.16, cx2 + r2 + 1.45, VERMILLION),
+    ):
+        axR.plot([xtip, xlab + (0.42 if xlab < 0 else -0.42)], [0, -0.05],
+                 color=GREY, lw=0.8, zorder=9)
+        axR.text(xlab, 0.16, f"{count}", fontsize=13, fontweight="bold", color=colour,
+                 ha="center", va="center", zorder=10)
+        axR.text(xlab, -0.52, gloss, fontsize=8.6, color=MUTED, ha="center",
+                 va="center", linespacing=1.35, zorder=10)
+
+    axR.plot([cx1 - r1 * 0.30], [-top - 0.62], marker="o", ms=6, color="#C7CDD3", zorder=9)
+    axR.plot([cx1 - r1 * 0.30 + 0.30], [-top - 0.62], marker="o", ms=6,
+             color="#C7CDD3", zorder=9)
+    axR.text(cx1 - r1 * 0.30 + 0.58, -top - 0.62,
+             f"{n_neither} groups sit outside both: one hospital, one Hb value",
+             fontsize=8.8, color=MUTED, ha="left", va="center")
+
+    axR.text(0, top + 1.62, f"All {n_total} groups of repeated photographs",
+             fontsize=10.6, color=INK, ha="center", va="center", fontweight="semibold")
 
     span = max(r1, r2) + d / 2
-    axR.set_xlim(-span - 0.70, span + 0.70)
-    axR.set_ylim(-top - 1.00, top + 1.05)
+    axR.set_xlim(-span - 2.35, span + 2.35)
+    axR.set_ylim(-top - 1.15, top + 1.95)
     axR.set_aspect("equal")
     axR.axis("off")
 
-    fig.tight_layout(w_pad=3.0)
-    fig.subplots_adjust(top=0.84)
-    for ax, title in ((axL, "Three passes, each a refinement of the last"),
-                      (axR, "What the third pass found, and why site-wise "
-                            "splitting cannot fix it")):
-        fig.text(ax.get_position().x0, 0.965, title,
-                 fontsize=11.5, color=INK, ha="left", va="top")
-    fig.savefig(out_path, dpi=200, bbox_inches="tight")
-    plt.close(fig)
-    counts = dict(n_clusters=n_total, n_cross_site=n_cross,
-                  n_conflicting=n_conf, n_both=n_both, n_neither=n_neither)
+    for ax, title in ((axL, "How 710 files become 383 photographs"),
+                      (axR, "Why splitting the data by hospital does not fix it")):
+        fig.text(ax.get_position().x0, 0.955, title,
+                 fontsize=12, color=INK, ha="left", va="top", fontweight="semibold")
+
+    counts = dict(n_clusters=n_total, n_cross_site=n_cross, n_conflicting=n_conf,
+                  n_both=n_both, n_neither=n_neither)
     (results_dir / "dedup_sets.json").write_text(json.dumps(counts, indent=2) + "\n")
 
-    print(f"  dedup figure: {n_files} files -> {grains[-1][0]} photographs; "
-          f"{n_total} pass-3 clusters, {n_cross} cross-site, {n_conf} conflicting, "
-          f"{n_both} both, {n_neither} neither")
+    fig.savefig(out_path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    print(f"  dedup figure: {n0} files -> {n3} photographs; {n_total} repeat groups, "
+          f"{n_cross} cross-site, {n_conf} conflicting, {n_both} both, {n_neither} neither")
     return counts
+
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -183,11 +183,9 @@ peer-reviewed. A preprint was submitted to medRxiv on 2026-09-14 (see below).
 
 ## Paper
 
-`paper/main.pdf` is the six-page manuscript and `paper/supplement.pdf` the seven-page
+`paper/CPanaemia.pdf` is the six-page manuscript and `paper/supplement.pdf` the seven-page
 supplement; `paper/README.md` explains how they are built and checked. Submitted to medRxiv on
-2026-09-14 (MEDRXIV/2026/362997); the DOI will be added here once posted. Manuscript text and
-analysis code were drafted with generative AI assistance (Anthropic Claude) under the author's
-direction; the author has verified the manuscript and takes full responsibility for its content.
+2026-09-14 (MEDRXIV/2026/362997); the DOI will be added here once posted. 
 
 ## License
 

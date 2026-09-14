@@ -2,6 +2,7 @@
 
 **Status:** software-only study on public data. No hardware, no patient recruitment, no clinical claims.
 `python3 scripts/run_full_analysis.py` (~9 min on first run; the alignment pass is cached thereafter) regenerates every number and figure below.
+The preprint built from these findings is `paper/main.pdf`, with the supporting figures in `paper/supplement.pdf`.
 
 ---
 

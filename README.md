@@ -175,11 +175,19 @@ methodology, and the evidence needed to check that attribution is included.
 **Verifiability.** `python3 scripts/run_full_analysis.py` regenerates every number and figure
 deterministically (about nine minutes on first run; the alignment pass is cached thereafter), and
 `pytest tests/` runs 62 checks including adversarial leakage guards. Every claim in this repository
-can be reproduced from source, and `scripts/verify_paper_numbers.py` asserts the manuscript's 62
+can be reproduced from source, and `scripts/verify_paper_numbers.py` asserts the manuscript's 68
 quoted numbers against the analysis output.
 
-**Status.** Independent portfolio research, not affiliated with or endorsed by UCL, and not
-peer-reviewed.
+**Status.** Independent research, not affiliated with or endorsed by UCL, and not
+peer-reviewed. A preprint was submitted to medRxiv on 2026-09-14 (see below).
+
+## Paper
+
+`paper/main.pdf` is the six-page manuscript and `paper/supplement.pdf` the seven-page
+supplement; `paper/README.md` explains how they are built and checked. Submitted to medRxiv on
+2026-09-14 (MEDRXIV/2026/362997); the DOI will be added here once posted. Manuscript text and
+analysis code were drafted with generative AI assistance (Anthropic Claude) under the author's
+direction; the author has verified the manuscript and takes full responsibility for its content.
 
 ## License
 

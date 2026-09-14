@@ -369,23 +369,27 @@ def dedup_venn_figure(results_dir, out_path):
     import math
     import pathlib
 
-    from matplotlib.patches import Circle, FancyArrow, Rectangle
+    from matplotlib.patches import Ellipse, FancyArrow, Rectangle
 
-    from pallor_hb.plots import (_style, INK, GREY, BLUE, GREEN, ORANGE, PURPLE, SKY,
-                                 VERMILLION)
+    from pallor_hb.plots import _style, INK, BLUE, GREEN, VERMILLION
     plt = _style()
 
-    MUTED, SLATE, GOLD = "#5F6A72", "#4C5B69", "#8A6100"
+    # Two ideas on the left: green is kept, grey is gone; the three passes are
+    # three shades of gone. Two sets on the right, blue and red, and the overlap
+    # is painted the purple a reader already expects blue and red to make.
+    MUTED = "#5F6A72"
+    GONE = ("#3A3A3A", "#8C8C8C", "#C4C4C4")
+    RED_TEXT, BOTH = "#B24E00", "#A98BD1"
     results_dir = pathlib.Path(results_dir)
     ds = json.loads((results_dir / "cp_anemic_summary.json").read_text())["dataset"]
     n0, n1 = ds["metadata_rows"], ds["distinct_by_sha"]
     n2, n3 = ds["distinct_thumbnail"], ds["distinct_perceptual"]
 
-    cuts = [(n0 - n1, VERMILLION, "exact copies",
+    cuts = [(n0 - n1, GONE[0], "exact copies",
              "the same file saved twice"),
-            (n1 - n2, PURPLE, "re-saved copies",
+            (n1 - n2, GONE[1], "re-saved copies",
              "the same picture, compressed again"),
-            (n2 - n3, SKY, "shifted copies",
+            (n2 - n3, GONE[2], "shifted copies",
              "the same photo, nudged a few pixels")]
 
     # ---- repeat groups the alignment pass merges, from the verified pair list ----
@@ -437,27 +441,26 @@ def dedup_venn_figure(results_dir, out_path):
     COL_N, COL_T = 0.625, 0.650          # count column (right-aligned), label column
     ROWS = [0.790, 0.605, 0.420, 0.235]
     BAR_H = 0.105
-    steps = [(n0, "image files as distributed", SLATE, 0),
-             (n1, "remain", SLATE, 1),
-             (n2, "remain", SLATE, 2),
-             (n3, "distinct photographs", GREEN, 3)]
+    steps = [(n0, "image files as distributed", 0),
+             (n1, "remain", 1),
+             (n2, "remain", 2),
+             (n3, "distinct photographs", 3)]
 
-    axL.text(0, 0.935, "Every pass removes repeats. Bar length is the number of files left.",
+    axL.text(0, 0.935, "Every pass removes repeats. Green is what is left; grey is what went.",
              fontsize=8.6, color=MUTED, ha="left", va="center")
 
-    for (n, kept_label, colour, n_cuts), y in zip(steps, ROWS):
-        axL.add_patch(Rectangle((X0, y - BAR_H / 2), XW, BAR_H,
-                                facecolor="#EFF1F3", edgecolor="none", zorder=1))
+    for (n, kept_label, n_cuts), y in zip(steps, ROWS):
         axL.add_patch(Rectangle((X0, y - BAR_H / 2), XW * n / n0, BAR_H,
-                                facecolor=colour, edgecolor="none", zorder=2))
-        right = X0 + XW                              # cuts stack in from the right,
-        for k in (2, 1, 0):                          # so each keeps a fixed position
+                                facecolor=GREEN, edgecolor="none", zorder=2))
+        # Cuts stack in from the right edge in the order they were made, so each
+        # block keeps one position down the figure and the kept bar never
+        # overlaps a block: 498 + 212 = 710, 479 + 19 + 212 = 710, and so on.
+        right = X0 + XW
+        for k in range(n_cuts):
             cut_n, cut_c = cuts[k][0], cuts[k][1]
             right -= XW * cut_n / n0
-            if k < n_cuts:
-                axL.add_patch(Rectangle((right, y - BAR_H / 2), XW * cut_n / n0, BAR_H,
-                                        facecolor=cut_c, edgecolor="white", lw=0.7,
-                                        zorder=3))
+            axL.add_patch(Rectangle((right, y - BAR_H / 2), XW * cut_n / n0, BAR_H,
+                                    facecolor=cut_c, edgecolor="white", lw=0.7, zorder=3))
         axL.text(COL_N, y, f"{n}", fontsize=13, fontweight="bold", color=INK,
                  ha="right", va="center")
         axL.text(COL_T, y, kept_label, fontsize=9.2, color=MUTED, ha="left", va="center")
@@ -470,7 +473,7 @@ def dedup_venn_figure(results_dir, out_path):
                                      length_includes_head=True, facecolor=cut_c,
                                      edgecolor="none", zorder=6))
             axL.text(0.105, ym, f"−{cut_n}", fontsize=11, fontweight="bold",
-                     color=cut_c, ha="right", va="center")
+                     color=INK, ha="right", va="center")
             axL.text(0.125, ym, f"{name} — {why}", fontsize=8.8, color=MUTED,
                      ha="left", va="center")
 
@@ -509,22 +512,27 @@ def dedup_venn_figure(results_dir, out_path):
     k = 0.235 / max(u1, u2)                       # scale into axes fractions
     r1, r2, d = u1 * k, u2 * k, ud * k
     cy, cx1, cx2 = 0.455, 0.50 - d / 2, 0.50 + d / 2
-    ar = fig.get_figwidth() * axL.get_position().width / (
-        fig.get_figheight() * axL.get_position().height)    # circles, not ellipses
+    pos = axR.get_position()
+    ar = (fig.get_figwidth() * pos.width) / (fig.get_figheight() * pos.height)
 
-    def circle(cx, r, fc, ec, alpha):
-        axR.add_patch(Circle((cx, cy), r, facecolor=fc, alpha=alpha, edgecolor=ec,
-                             lw=1.8, transform=axR.transData, zorder=2))
+    def disc(cx, r, **kw):                        # a circle on a non-square axes
+        return Ellipse((cx, cy), 2 * r, 2 * r * ar, **kw)
 
-    axR.set_aspect(ar)
-    circle(cx1, r1, BLUE, BLUE, 0.26)
-    circle(cx2, r2, ORANGE, "#B07800", 0.34)
+    axR.add_patch(disc(cx1, r1, facecolor=BLUE, alpha=0.22, edgecolor="none", zorder=2))
+    axR.add_patch(disc(cx2, r2, facecolor=VERMILLION, alpha=0.22, edgecolor="none", zorder=2))
+    overlap = disc(cx2, r2, facecolor=BOTH, edgecolor="none", zorder=3)
+    axR.add_patch(overlap)
+    clip = disc(cx1, r1, transform=axR.transData)
+    overlap.set_clip_path(clip)
+    axR.add_patch(disc(cx1, r1, facecolor="none", edgecolor=BLUE, lw=1.8, zorder=4))
+    axR.add_patch(disc(cx2, r2, facecolor="none", edgecolor=VERMILLION, lw=1.8, zorder=4))
 
     axR.text(0.50, 0.965, f"All {n_total} groups of repeated photographs",
              fontsize=10.2, color=INK, ha="center", va="center", fontweight="semibold")
-    for sx, fc, ec, alpha, txt, tc in (
-            (0.045, BLUE, BLUE, 0.26, "found under more\nthan one hospital", BLUE),
-            (0.530, ORANGE, "#B07800", 0.34, "carrying more than one\nhaemoglobin value", GOLD)):
+    for sx, fc, alpha, ec, txt, tc in (
+            (0.020, BLUE, 0.22, BLUE, "found under more\nthan one hospital", BLUE),
+            (0.395, VERMILLION, 0.22, VERMILLION, "carrying more than one\nhaemoglobin value", RED_TEXT),
+            (0.790, BOTH, 1.0, "none", "both", INK)):
         axR.add_patch(Rectangle((sx, 0.820), 0.028, 0.046, facecolor=fc, alpha=alpha,
                                 edgecolor=ec, lw=1.2, zorder=4))
         axR.text(sx + 0.040, 0.843, txt, fontsize=9.0, color=tc, ha="left",
@@ -539,17 +547,17 @@ def dedup_venn_figure(results_dir, out_path):
             (n_cross_only, "two hospitals,\none Hb value",
              cx1 - r1 + 0.012, 0.075, BLUE, "left"),
             (n_conf_only, "one hospital,\ntwo Hb values",
-             cx2 + r2 - 0.008, 0.925, GOLD, "right")):
+             cx2 + r2 - 0.008, 0.925, RED_TEXT, "right")):
         xend = xlab + (0.055 if ha == "left" else -0.055)
         axR.plot([xtip, xend], [cy, cy], color="#C7CDD3", lw=0.9, zorder=1)
-        axR.text(xlab, cy + 0.065, f"{count}", fontsize=12.5, fontweight="bold",
+        axR.text(xlab, cy + 0.072, f"{count}", fontsize=12.5, fontweight="bold",
                  color=colour, ha=ha, va="center")
-        axR.text(xlab, cy - 0.060, gloss, fontsize=8.6, color=MUTED, ha=ha,
+        axR.text(xlab, cy - 0.080, gloss, fontsize=8.6, color=MUTED, ha=ha,
                  va="center", linespacing=1.5)
 
     for j in range(n_neither):
-        axR.add_patch(Circle((0.335 + 0.030 * j, 0.075), 0.011, facecolor="#C2C8CE",
-                             edgecolor="none", zorder=3))
+        axR.add_patch(Ellipse((0.335 + 0.030 * j, 0.075), 0.022, 0.022 * ar,
+                              facecolor="#C2C8CE", edgecolor="none", zorder=3))
     axR.text(0.385, 0.075, f"{n_neither} groups outside both — one hospital, one Hb value",
              fontsize=8.6, color=MUTED, ha="left", va="center")
 

@@ -112,6 +112,10 @@ DERIVED = [
      lambda d: d["matched_n_control"]["attributable_to_sample_size"], 1e-3),
     ("pass-3 drop: leakage", 0.038,
      lambda d: d["matched_n_control"]["attributable_to_leakage"], 1e-3),
+    # Abstract: hash + site-grouping "leaves roughly two-fifths of that inflation in place"
+    ("residual inflation after hash+site, as a fraction", 0.4,
+     lambda d: (0.779661 - d["headline"]["auroc"])
+               / d["inference"]["leakage_inflation_unpaired"]["difference"], 0.05),
 ]
 
 

@@ -369,7 +369,7 @@ def dedup_venn_figure(results_dir, out_path):
     import math
     import pathlib
 
-    from matplotlib.patches import Ellipse, FancyArrow, Rectangle
+    from matplotlib.patches import Ellipse, Rectangle
 
     from pallor_hb.plots import _style, INK, BLUE, GREEN, VERMILLION
     plt = _style()
@@ -436,57 +436,57 @@ def dedup_venn_figure(results_dir, out_path):
         ax.set_ylim(0, 1)
         ax.axis("off")
 
-    # ============================================================== left: funnel
-    X0, XW = 0.00, 0.545                 # bar track
-    COL_N, COL_T = 0.625, 0.650          # count column (right-aligned), label column
-    ROWS = [0.790, 0.605, 0.420, 0.235]
-    BAR_H = 0.105
-    steps = [(n0, "image files as distributed", 0),
-             (n1, "remain", 1),
-             (n2, "remain", 2),
-             (n3, "distinct photographs", 3)]
+    # =========================================================== left: waterfall
+    # Seven columns read left to right: a green total, a grey drop, a green
+    # total, and so on. Colour carries one idea: green is kept, grey is gone.
+    DROP = "#8C8C8C"
+    BASE, HMAX = 0.250, 0.560
+    scale = HMAX / n0
+    slot, gap = 0.118, 0.022
+    xs = [0.015 + i * (slot + gap) for i in range(7)]
+    totals = [(n0, "files as\ndistributed"), (n1, ""), (n2, ""), (n3, "distinct\nphotographs")]
+    drops = [(cuts[0][0], "exact\ncopies"), (cuts[1][0], "re-saved\ncopies"),
+             (cuts[2][0], "shifted\ncopies")]
 
-    axL.text(0, 0.935, "Every pass removes repeats. Green is what is left; grey is what went.",
+    axL.text(0, 0.935, "Each pass removes a kind of repeat the one before could not see.",
              fontsize=8.6, color=MUTED, ha="left", va="center")
 
-    for (n, kept_label, n_cuts), y in zip(steps, ROWS):
-        axL.add_patch(Rectangle((X0, y - BAR_H / 2), XW * n / n0, BAR_H,
-                                facecolor=GREEN, edgecolor="none", zorder=2))
-        # Cuts stack in from the right edge in the order they were made, so each
-        # block keeps one position down the figure and the kept bar never
-        # overlaps a block: 498 + 212 = 710, 479 + 19 + 212 = 710, and so on.
-        right = X0 + XW
-        for k in range(n_cuts):
-            cut_n, cut_c = cuts[k][0], cuts[k][1]
-            right -= XW * cut_n / n0
-            axL.add_patch(Rectangle((right, y - BAR_H / 2), XW * cut_n / n0, BAR_H,
-                                    facecolor=cut_c, edgecolor="white", lw=0.7, zorder=3))
-        axL.text(COL_N, y, f"{n}", fontsize=13, fontweight="bold", color=INK,
-                 ha="right", va="center")
-        axL.text(COL_T, y, kept_label, fontsize=9.2, color=MUTED, ha="left", va="center")
+    for i, (n, under) in enumerate(totals):
+        x = xs[2 * i]
+        axL.add_patch(Rectangle((x, BASE), slot, n * scale, facecolor=GREEN,
+                                edgecolor="none", zorder=3))
+        axL.text(x + slot / 2, BASE + n * scale + 0.028, f"{n}", fontsize=12.5,
+                 fontweight="bold", color=INK, ha="center", va="center")
+        if under:
+            axL.text(x + slot / 2, BASE - 0.060, under, fontsize=8.4, color=INK,
+                     ha="center", va="center", linespacing=1.4)
 
-        if n_cuts:
-            cut_n, cut_c, name, why = cuts[n_cuts - 1]
-            ym = y + (ROWS[0] - ROWS[1]) / 2
-            axL.add_patch(FancyArrow(0.018, ym + 0.042, 0, -0.055, width=0.004,
-                                     head_width=0.017, head_length=0.022,
-                                     length_includes_head=True, facecolor=cut_c,
-                                     edgecolor="none", zorder=6))
-            axL.text(0.105, ym, f"−{cut_n}", fontsize=11, fontweight="bold",
-                     color=INK, ha="right", va="center")
-            axL.text(0.125, ym, f"{name} — {why}", fontsize=8.8, color=MUTED,
-                     ha="left", va="center")
+    prev = n0
+    for i, (cut_n, name) in enumerate(drops):
+        x = xs[2 * i + 1]
+        top, bottom = BASE + prev * scale, BASE + (prev - cut_n) * scale
+        axL.add_patch(Rectangle((x, bottom), slot, top - bottom, facecolor=DROP,
+                                edgecolor=DROP, lw=0.8, zorder=3))
+        # connectors make the step explicit: level in from the last total,
+        # level out to the next
+        axL.plot([xs[2 * i] + slot, x], [top, top], color="#B8BEC4", lw=0.9,
+                 ls=(0, (2, 2)), zorder=2)
+        axL.plot([x + slot, xs[2 * i + 2]], [bottom, bottom], color="#B8BEC4", lw=0.9,
+                 ls=(0, (2, 2)), zorder=2)
+        axL.text(x + slot / 2, top + 0.028, f"−{cut_n}", fontsize=11.5,
+                 fontweight="bold", color=INK, ha="center", va="center")
+        axL.text(x + slot / 2, BASE - 0.060, name, fontsize=8.4, color=MUTED,
+                 ha="center", va="center", linespacing=1.4)
+        prev -= cut_n
 
-    ky = 0.095                                        # colour key
-    axL.add_patch(Rectangle((0.0, ky - 0.020), 0.026, 0.040, facecolor=GREEN,
-                            edgecolor="none"))
-    axL.text(0.034, ky, "kept", fontsize=8.8, color=INK, ha="left", va="center")
-    for kx, (cut_n, cut_c, name, _) in zip((0.115, 0.330, 0.590), cuts):
-        axL.add_patch(Rectangle((kx, ky - 0.020), 0.026, 0.040, facecolor=cut_c,
+    axL.plot([0.005, xs[6] + slot + 0.01], [BASE, BASE], color="#C7CDD3", lw=0.9, zorder=1)
+    ky = 0.092                                       # two-swatch key
+    for kx, fc, txt in ((0.0, GREEN, "kept"), (0.115, DROP, "removed as a repeat")):
+        axL.add_patch(Rectangle((kx, ky - 0.020), 0.026, 0.040, facecolor=fc,
                                 edgecolor="none"))
-        axL.text(kx + 0.034, ky, name, fontsize=8.8, color=INK, ha="left", va="center")
-    axL.text(0, 0.008,
-             f"{n0 - n3} of the {n0} files ({(n0 - n3) / n0:.0%}) repeat a photograph "
+        axL.text(kx + 0.034, ky, txt, fontsize=8.8, color=INK, ha="left", va="center")
+    axL.text(0, 0.022,
+             f"{n0 - n3} of the {n0} files ({(n0 - n3) / n0:.0%}) repeated a photograph "
              f"already in the set.",
              fontsize=9.0, color=INK, ha="left", va="center")
 

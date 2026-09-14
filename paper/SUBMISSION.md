@@ -9,7 +9,7 @@ medRxiv on 2026-08-22 — re-check if more than a month has passed.
 
 - [ ] **Read the manuscript end to end.** Delete the fragment. The next sentence already carries the point: "The *Use of generative AI* section states, in your name, that you have reviewed and verified the entire manuscript." The *Use of generative AI*
       section states, in your name, that you have reviewed and verified the entire manuscript.
-      That sentence is already public on GitHub. Roughly two hours for 14 pages. Every number has
+      That sentence is already public on GitHub. About an hour for 8 pages, plus the 7-page supplement. Every number has
       been checked against `../results/cp_anemic_summary.json` (see the verified list in
       `README.md`), so you are reading for sense, framing and anything you would not defend —
       not for arithmetic.

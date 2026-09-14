@@ -15,6 +15,7 @@ import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SUMMARY = REPO_ROOT / "results/cp_anemic_summary.json"
+DEDUP_SETS = REPO_ROOT / "results/dedup_sets.json"
 
 # (label, value as printed in the paper, path into summary.json, tolerance)
 CLAIMS = [
@@ -62,6 +63,12 @@ CLAIMS = [
     ("LOSO mean",                0.722,  "leave_one_site_out.mean_auroc",               6e-4),
     ("LOSO min",                 0.606,  "leave_one_site_out.min_auroc",                6e-4),
     ("LOSO max",                 0.875,  "leave_one_site_out.max_auroc",                6e-4),
+    # Figure 14: clusters merged by the alignment pass, from results/dedup_sets.json
+    ("pass-3 duplicate clusters", 80,    "pass3_sets.n_clusters",                       0),
+    ("clusters spanning sites",   74,    "pass3_sets.n_cross_site",                     0),
+    ("clusters with conflicting Hb", 63, "pass3_sets.n_conflicting",                    0),
+    ("clusters that are both",    59,    "pass3_sets.n_both",                           0),
+    ("clusters that are neither", 2,     "pass3_sets.n_neither",                        0),
 ]
 
 DERIVED = [
@@ -119,6 +126,10 @@ def main() -> int:
         print(f"{SUMMARY} not found - run scripts/run_full_analysis.py first")
         return 2
     d = json.loads(SUMMARY.read_text())
+    if not DEDUP_SETS.exists():
+        print(f"{DEDUP_SETS} not found - run scripts/make_extra_figures.py first")
+        return 2
+    d["pass3_sets"] = json.loads(DEDUP_SETS.read_text())
 
     failures = []
     for label, claimed, path, tol in CLAIMS:

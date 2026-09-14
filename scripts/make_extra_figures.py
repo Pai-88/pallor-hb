@@ -264,12 +264,12 @@ def main() -> int:
     tn = np.sum(~at_who & ~anemic); fp = np.sum(at_who & ~anemic)
     print(f"WHO cutoff: sensitivity {tp/(tp+fn):.3f}  specificity {tn/(tn+fp):.3f}")
     print(f"pred-vs-actual fitted slope: {slope:.3f}")
-    print("wrote fig9, fig10, fig11, fig12")
+    shifted_duplicate_figure(root, out / "fig13_shifted_pair.png")
+    dedup_venn_figure(out, out / "fig14_dedup_sets.png")
+
+    print("wrote fig9, fig10, fig11, fig12, fig13, fig14")
     return 0
 
-
-if __name__ == "__main__":
-    raise SystemExit(main())
 
 
 def shifted_duplicate_figure(root, out_path):
@@ -351,3 +351,174 @@ def shifted_duplicate_figure(root, out_path):
     fig.savefig(out_path, dpi=200, bbox_inches="tight")
     plt.close(fig)
     print(f"  shifted-duplicate pair: shift {dy},{dx}  mean|diff| {diff:.3f}  exact {exact:.1%}")
+
+
+def dedup_venn_figure(results_dir, out_path):
+    """fig14: the deduplication grain, and what the shifted duplicates do to a split.
+
+    Left panel is an Euler nest, not a Venn: the four grains are strictly nested,
+    each pass a refinement of the one before, and circle area is proportional to
+    the count. Right panel is a true two-set Venn over the clusters the third pass
+    merges; circle areas and their intersection are solved to be proportional to
+    the counts they carry.
+    """
+    import csv
+    import json
+    import math
+    import pathlib
+
+    import numpy as np
+    from matplotlib.patches import Circle
+
+    from pallor_hb.plots import _style, INK, GREY, BLUE, VERMILLION, GREEN, ORANGE
+    plt = _style()
+
+    results_dir = pathlib.Path(results_dir)
+    summary = json.loads((results_dir / "cp_anemic_summary.json").read_text())["dataset"]
+    n_files = 710
+    grains = [
+        (n_files,                          "image files as distributed",       GREY),
+        (summary["distinct_by_sha"],       "after byte-identical merge",       ORANGE),
+        (summary["distinct_thumbnail"],    "after re-encode merge",            BLUE),
+        (summary["distinct_perceptual"],   "distinct photographs",             GREEN),
+    ]
+
+    # --- clusters the third pass merges, from the verified pair list -------------
+    rows = list(csv.DictReader(open(results_dir / "pass3_pairs.csv")))
+    merged = [r for r in rows if float(r["aligned_diff"]) < 3.0]
+    parent = {}
+
+    def find(x):
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[ra] = rb
+
+    sites, hbs = {}, {}
+    for r in merged:
+        union(r["group_a"], r["group_b"])
+        for s in ("a", "b"):
+            g = r[f"group_{s}"]
+            sites.setdefault(g, set()).add(r[f"site_{s}"])
+            hbs.setdefault(g, set()).add(float(r[f"hb_{s}"]))
+    clus_sites, clus_hbs = {}, {}
+    for g in sites:
+        c = find(g)
+        clus_sites.setdefault(c, set()).update(sites[g])
+        clus_hbs.setdefault(c, set()).update(hbs[g])
+    cross = {c for c in clus_sites if len(clus_sites[c]) > 1}
+    conflict = {c for c in clus_hbs if len(clus_hbs[c]) > 1}
+    n_total = len(clus_sites)
+    n_cross, n_conf = len(cross), len(conflict)
+    n_both = len(cross & conflict)
+    n_neither = n_total - len(cross | conflict)
+
+    fig, (axL, axR) = plt.subplots(1, 2, figsize=(11.0, 4.6))
+
+    # ---------------------------------------------------------------- left panel
+    scale = 1.0 / math.sqrt(n_files)
+    angles = [72, 30, -12, -58]
+    for (n, label, colour), ang in zip(grains, angles):
+        r = math.sqrt(n) * scale
+        axL.add_patch(Circle((0, 0), r, facecolor=colour, edgecolor="white",
+                             lw=1.4, alpha=0.30 if n != grains[-1][0] else 0.55,
+                             zorder=n_files - n))
+        axL.add_patch(Circle((0, 0), r, facecolor="none", edgecolor=colour,
+                             lw=1.6, zorder=900))
+        th = math.radians(ang)
+        x0, y0 = r * math.cos(th), r * math.sin(th)
+        x1, y1 = 1.30, y0 + (0.10 if ang > 0 else -0.06)
+        axL.plot([x0, x1 - 0.02], [y0, y1], color=GREY, lw=0.8, zorder=950)
+        axL.plot([x0], [y0], marker="o", ms=3.0, color=colour, zorder=960)
+        axL.text(x1 + 0.44, y1, f"{n}", fontsize=12.5, fontweight="semibold",
+                 color=INK, va="center", ha="right", zorder=960)
+        axL.text(x1 + 0.60, y1, label, fontsize=9.2, color="#5F6A72",
+                 va="center", ha="left", zorder=960)
+
+    axL.set_xlim(-1.12, 3.15)
+    axL.set_ylim(-1.18, 1.30)
+    axL.set_aspect("equal")
+    axL.axis("off")
+    axL.text(-1.12, -1.13,
+             f"Nested, so not a Venn. Area is proportional to count; "
+             f"{n_files - grains[-1][0]} of {n_files} files are repeats.",
+             fontsize=8.6, color="#5F6A72", ha="left", va="bottom")
+
+    # --------------------------------------------------------------- right panel
+    def lens(r1, r2, d):
+        if d >= r1 + r2:
+            return 0.0
+        if d <= abs(r1 - r2):
+            return math.pi * min(r1, r2) ** 2
+        a = r1 ** 2 * math.acos((d * d + r1 * r1 - r2 * r2) / (2 * d * r1))
+        b = r2 ** 2 * math.acos((d * d + r2 * r2 - r1 * r1) / (2 * d * r2))
+        c = 0.5 * math.sqrt((-d + r1 + r2) * (d + r1 - r2) *
+                            (d - r1 + r2) * (d + r1 + r2))
+        return a + b - c
+
+    r1 = math.sqrt(n_cross / math.pi)
+    r2 = math.sqrt(n_conf / math.pi)
+    lo, hi = abs(r1 - r2) + 1e-9, r1 + r2
+    for _ in range(200):                       # solve centre distance for the true overlap
+        mid = 0.5 * (lo + hi)
+        if lens(r1, r2, mid) > n_both:
+            lo = mid
+        else:
+            hi = mid
+    d = 0.5 * (lo + hi)
+
+    cx1, cx2 = -d / 2, d / 2
+    axR.add_patch(Circle((cx1, 0), r1, facecolor=BLUE, alpha=0.34,
+                         edgecolor=BLUE, lw=1.6))
+    axR.add_patch(Circle((cx2, 0), r2, facecolor=VERMILLION, alpha=0.34,
+                         edgecolor=VERMILLION, lw=1.6))
+
+    axR.text((cx1 - r1 + cx2 - r2) / 2 - 0.15, 0, f"{n_cross - n_both}",
+             fontsize=13, fontweight="semibold", color=INK, ha="center", va="center")
+    axR.text(0, 0, f"{n_both}", fontsize=17, fontweight="bold",
+             color=INK, ha="center", va="center")
+    axR.text((cx1 + r1 + cx2 + r2) / 2 + 0.15, 0, f"{n_conf - n_both}",
+             fontsize=13, fontweight="semibold", color=INK, ha="center", va="center")
+
+    top = max(r1, r2)
+    axR.text(cx1 - r1 * 0.55, top + 0.30, "spans more than\none hospital",
+             fontsize=9.6, color=BLUE, ha="center", va="bottom", linespacing=1.35)
+    axR.text(cx2 + r2 * 0.55, top + 0.30, "carries conflicting\nhaemoglobin values",
+             fontsize=9.6, color=VERMILLION, ha="center", va="bottom", linespacing=1.35)
+
+    axR.text(0, -top - 0.34,
+             f"{n_both} of {n_total} duplicate clusters are both "
+             f"({n_both / n_total:.0%}); {n_neither} are neither",
+             fontsize=8.8, color="#5F6A72", ha="center", va="top")
+
+    span = max(r1, r2) + d / 2
+    axR.set_xlim(-span - 0.70, span + 0.70)
+    axR.set_ylim(-top - 1.00, top + 1.05)
+    axR.set_aspect("equal")
+    axR.axis("off")
+
+    fig.tight_layout(w_pad=3.0)
+    fig.subplots_adjust(top=0.84)
+    for ax, title in ((axL, "Three passes, each a refinement of the last"),
+                      (axR, "What the third pass found, and why site-wise "
+                            "splitting cannot fix it")):
+        fig.text(ax.get_position().x0, 0.965, title,
+                 fontsize=11.5, color=INK, ha="left", va="top")
+    fig.savefig(out_path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    counts = dict(n_clusters=n_total, n_cross_site=n_cross,
+                  n_conflicting=n_conf, n_both=n_both, n_neither=n_neither)
+    (results_dir / "dedup_sets.json").write_text(json.dumps(counts, indent=2) + "\n")
+
+    print(f"  dedup figure: {n_files} files -> {grains[-1][0]} photographs; "
+          f"{n_total} pass-3 clusters, {n_cross} cross-site, {n_conf} conflicting, "
+          f"{n_both} both, {n_neither} neither")
+    return counts
+if __name__ == "__main__":
+    raise SystemExit(main())

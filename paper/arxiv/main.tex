@@ -177,7 +177,8 @@ labels on the same photograph --- one spanning 3.3 to 10.4~\gdl. Because the pix
 same, no model can satisfy both labels; the disagreement is irreducible label noise that places
 a ceiling on achievable performance. Where duplicates were merged we took the median
 haemoglobin, which is a defensible summary but cannot recover the truth. Separately, 125 groups
-are attributed to more than one hospital, and this is the more damaging property for evaluation.
+are attributed to more than one hospital, and this is the more damaging property for evaluation
+(Figure~\ref{fig:dedup-sets}).
 Grouping folds by collection site --- the standard remedy for site-specific confounds --- cannot
 keep copies together when the copies disagree about which site they came from. Concretely, under a
 protocol that deduplicates by hash and by aligned pixels and then groups by site, 74 photographs
@@ -193,6 +194,21 @@ After a three-pixel vertical shift, 97\,\% of overlapping pixels are exactly equ
 absolute difference is $1.85$ of $255$ --- a residual consistent with re-compression, not with
 two photographs. Neither file hashing nor bounding-box pixel comparison detects this pair.}
 \label{fig:dupes}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/fig14_dedup_sets.png}
+\caption{The deduplication grain and its consequence for evaluation. \emph{Left:} the three passes
+are strictly nested rather than overlapping, so this is an Euler nest and not a Venn diagram;
+circle area is proportional to count. The near-coincidence of the $498$ and $479$ rings shows how
+little the re-encode pass adds once byte-identical copies are removed, and how much the alignment
+pass removes after it. \emph{Right:} the $80$ duplicate clusters merged by the alignment pass,
+classified by whether a cluster spans more than one hospital and whether it carries more than one
+haemoglobin value; circle areas and their intersection are proportional to the counts they carry.
+$59$ of the $80$ clusters are both, which is why grouping folds by collection site does not remove
+the leakage --- the copies disagree both about which site they came from and about the label.}
+\label{fig:dedup-sets}
 \end{figure}
 
 \subsection{Mask handling}
@@ -740,6 +756,18 @@ number.
 
 \section*{Declarations}
 
+\noindent\textbf{Ethics approval.} This study is a secondary analysis of CP-AnemiC, a publicly
+available and de-identified image dataset; no new data were collected from human participants and
+no further ethics approval was sought. Collection of the original dataset was approved by the
+Committee for Human Research of the University of Energy and Natural Resources, Sunyani, Ghana,
+and consent was obtained from the parent or guardian of each participating child
+\cite{appiahene2023cpanemic}.
+
+\medskip
+\noindent\textbf{Funding.} This research received no specific grant from any funding agency in the
+public, commercial or not-for-profit sectors.
+
+\medskip
 \noindent\textbf{Use of generative AI.} Manuscript text and analysis code were drafted with
 generative AI assistance (Anthropic Claude) under the author's direction. The author has verified
 the manuscript and takes full responsibility for its content.
@@ -763,6 +791,12 @@ J.~W. Asare, P.~Appiahene, and E.~T. Donkoh,
 \newblock ``CP-AnemiC: A conjunctival pallor dataset and benchmark for anemia detection in
 children,''
 \newblock \emph{Mendeley Data}, \texttt{m53vz6b7fx}, 2023.
+
+\bibitem{appiahene2023cpanemic}
+P.~Appiahene, K.~Chaturvedi, J.~W. Asare, E.~T. Donkoh, and M.~Prasad,
+\newblock ``CP-AnemiC: A conjunctival pallor dataset and benchmark for anemia detection in
+children,''
+\newblock \emph{Medicine in Novel Technology and Devices}, vol.~18, art.~100244, 2023.
 
 \bibitem{stevens2022}
 G.~A. Stevens, C.~J. Paciorek, M.~C. Flores-Urrutia, et al.,

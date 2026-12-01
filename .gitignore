@@ -40,7 +40,6 @@ data/cp-anemic/
 .DS_Store
 .vscode/
 .idea/
-.claude/
 
 # Editor local-history plugin — this is a *nested git repository*, so committing
 # it would leave a broken gitlink that no clone can resolve.

@@ -1,163 +1,104 @@
-<p align="center">
-  <img src="results/banner.png" width="100%" alt="PallorHb: one vertical stripe per distinct child, filled with their real conjunctiva colour, ordered by laboratory haemoglobin">
-</p>
+# PallorHb
+
+Anaemia screening from photographs of the lower-eyelid conjunctiva, with an audit of duplicate leakage in the public CP-AnemiC benchmark.
 
 <p align="center">
-  Each stripe is one distinct photograph in the dataset, filled with its measured conjunctiva
-  colour and ordered by laboratory haemoglobin. Regenerate it with
-  <code>python3 scripts/make_banner.py</code>. It is built from derived colour statistics only; no
-  dataset photograph is redistributed here.
+  <img src="results/banner.png" width="100%" alt="Conjunctiva colour per photograph, ordered by haemoglobin">
 </p>
 
----
+> **Preprint.** Htet, P. H. (2026). *Duplicate leakage in a public conjunctival pallor benchmark, and an honest baseline for image-based anaemia screening.* Zenodo. [doi.org/10.5281/zenodo.22782147](https://doi.org/10.5281/zenodo.22782147)
 
-# PallorHb: anaemia screening from conjunctiva photographs
+## Key results
 
-Estimates blood haemoglobin (Hb) from a photograph of the lower-eyelid (palpebral) conjunctiva and
-flags anaemia against WHO thresholds: image, colour features, regression model, screening decision,
-with uncertainty reported at each step.
+Dataset: CP-AnemiC, Ghanaian children aged 6 to 59 months with paired laboratory haemoglobin (Hb). Task: detect WHO anaemia (Hb < 11 g/dL).
 
-**Preprint:** Htet, P. H. (2026). *Duplicate leakage in a public conjunctival pallor benchmark, and an
-honest baseline for image-based anaemia screening.* Zenodo.
-[doi.org/10.5281/zenodo.22782147](https://doi.org/10.5281/zenodo.22782147)
+| Result | Value |
+|---|---|
+| Metadata records vs distinct photographs | 710 records, 383 distinct photographs |
+| AUROC inflation from duplicate leakage (naive random split) | +0.176 (95 % CI +0.120 to +0.232) |
+| AUROC, deduplicated, cross-validated by hospital (n = 383) | 0.706 (95 % CI 0.653 to 0.757) |
+| Gain from the image over demographics alone | +0.182 AUROC (demographics alone 0.524; DeLong p = 2 × 10⁻⁶) |
+| Sensitivity / specificity at the WHO threshold | 0.713 / 0.532 |
+| Bland-Altman limits of agreement | −3.87 to +3.92 g/dL |
+| Label-permutation control | 0.529 ± 0.032 |
 
----
-
-## Headline result
-
-On the public **CP-AnemiC** dataset (Ghanaian children aged 6 to 59 months, with paired laboratory Hb),
-twelve interpretable colour features detect WHO anaemia (Hb < 11 g/dL) with:
-
-**AUROC 0.706 (95 % CI 0.653 to 0.757)** on fully deduplicated images (three passes, n=383),
-cross-validated grouped by hospital.
-
-Three findings matter more than that number:
-
-1. **CP-AnemiC has duplicate leakage large enough to change conclusions.** 710 metadata rows
-   resolve to only **383 distinct photographs** across three duplicate forms: byte-identical
-   files, re-encoded copies, and shifted or re-cropped copies of one photograph saved under different
-   IDs (often attributed to different hospitals). 116 final-grain groups carry *conflicting* Hb on
-   the same photograph (one spans 3.3 to 10.4 g/dL), and 125 groups span more than one site, which
-   defeats even site-grouped cross-validation. A naive random split inflates AUROC by
-   **+0.176** (95 % CI +0.120 to +0.232, p < 0.001).
-2. **The image carries the signal.** Demographics alone score 0.524; the image adds
-   **+0.182 AUROC** (DeLong p = 2 × 10⁻⁶).
-3. **It is a triage screen, not a haemoglobin meter.** Bland-Altman limits of agreement span
-   **7.8 g/dL**: ranking works, absolute Hb does not.
+The model ranks children by anaemia risk but does not measure Hb precisely enough to act as a haemoglobin meter.
 
 <p align="center">
-  <img src="results/fig2_leakage.png" width="620" alt="AUROC falls as each source of leakage is removed">
+  <img src="results/fig2_leakage.png" width="620" alt="AUROC as each source of leakage is removed">
 </p>
 
-Controls designed to make the result fail: label permutation **0.529 ± 0.032** (chance);
-10-seed stability **0.702 ± 0.006**; nested-CV hyperparameter tuning does not help (-0.044,
-which confirms the fixed settings were not selected for flattery). Sensitivity: the result is flat across
-thumbnail thresholds 0.5 to 5.0, and varies from 0.685 to 0.728 across alignment thresholds 1.0 to 4.0.
+## How it works
 
-**Full method, tables, controls, figures and limitations: [FINDINGS.md](FINDINGS.md)**
+- Three deduplication passes: byte-identical files, re-encoded copies, and shifted or re-cropped copies.
+- Twelve interpretable colour features computed over the masked conjunctiva region only.
+- Regression on Hb, then a screening decision at the WHO cut-off.
+- Cross-validation grouped by hospital, with bootstrap confidence intervals and DeLong tests.
+- Controls: label permutation, seed stability, nested tuning and threshold sensitivity.
 
-```bash
-pip install -r requirements.txt
-# unpack CP-AnemiC into data/cp-anemic/ (see FINDINGS.md)
-python3 scripts/run_full_analysis.py     # ~9 min on the first run (alignment pass cached after), writes results/
-python3 -m pytest tests/ -q              # 62 tests, including adversarial leakage guards
-```
+<details>
+<summary>Dataset audit details</summary>
 
----
+The 383 distinct photographs come from 212 byte-identical copies, 19 re-encoded copies and 96 shifted or re-cropped copies being collapsed. 116 final groups carry conflicting Hb on the same photograph (one spans 3.3 to 10.4 g/dL), and 125 groups are attributed to more than one hospital, which defeats site-grouped cross-validation unless duplicates are removed first. Further controls: 10-seed stability 0.702 ± 0.006; nested hyperparameter tuning changes AUROC by −0.044; results are flat across thumbnail thresholds 0.5 to 5.0 and range from 0.685 to 0.728 across alignment thresholds 1.0 to 4.0. Full method, tables and figures: [FINDINGS.md](FINDINGS.md).
 
-## Why screening, and how it is judged
+</details>
 
-Anaemia affects roughly 2 billion people, and the standard test (a venous draw and a lab blood count,
-or a HemoCue cuvette) needs consumables and trained staff. A photograph-based screen could help
-community health workers decide who needs a confirmatory lab test. It is screening, not diagnosis, so
-the design target is high **sensitivity** at the WHO cut-off.
+<details>
+<summary>Background and evaluation targets</summary>
 
-| Population         | Anaemia threshold (Hb) |
-|--------------------|------------------------|
-| Children 6-59 mo   | < 11.0 g/dL            |
-| Non-pregnant women | < 12.0 g/dL            |
-| Pregnant women     | < 11.0 g/dL            |
-| Men                | < 13.0 g/dL            |
+Anaemia affects roughly 2 billion people. The standard test (venous draw and laboratory blood count, or a HemoCue cuvette) needs consumables and trained staff. A photograph-based screen could help community health workers decide who needs a confirmatory test, so the design target is high sensitivity at the WHO cut-off.
 
-Agreement with reference Hb is reported as MAE / RMSE in g/dL and Bland-Altman limits of agreement
-(a high R² can still hide a clinically unacceptable bias), and screening performance as sensitivity
-and specificity at the population-appropriate cut-off.
+| Population | Anaemia threshold (Hb) |
+|---|---|
+| Children 6-59 months | < 11.0 g/dL |
+| Non-pregnant women | < 12.0 g/dL |
+| Pregnant women | < 11.0 g/dL |
+| Men | < 13.0 g/dL |
 
-**Earlier PPG modality.** The project started with fingertip PPG, but no public PPG dataset with paired
-Hb and subject IDs could be sourced, so the study moved to conjunctiva images. A synthetic PPG pipeline
-remains only because the unit tests exercise it (`python -m pallor_hb.train --modality ppg`). No
-real PPG data is used anywhere.
+Agreement with reference Hb is reported as MAE and RMSE in g/dL and Bland-Altman limits of agreement; screening performance as sensitivity and specificity at the population cut-off. The reported AUROC is lower than previously published figures on CP-AnemiC because the duplicate structure and site grouping are accounted for; FINDINGS.md cites that prior work and gives the evidence for the difference.
+
+</details>
+
+<details>
+<summary>Earlier PPG modality</summary>
+
+The project started with fingertip PPG. No public PPG dataset with paired Hb and subject IDs could be found, so the study moved to conjunctiva images. A synthetic PPG pipeline remains because the unit tests exercise it (`python -m pallor_hb.train --modality ppg`). No real PPG data is used.
+
+</details>
 
 ## Repository layout
 
 ```
-pallor-hb/
-├── README.md
-├── requirements.txt
-├── src/pallor_hb/
-│   ├── dataset.py          # loaders + synthetic data generator
-│   ├── features.py         # PPG waveform + conjunctiva colour features
-│   ├── model.py            # regression model wrapper
-│   ├── evaluate.py         # MAE/RMSE, Bland–Altman, sensitivity/specificity
-│   ├── train.py            # end-to-end train/eval entry point
-│   ├── experiment.py       # split strategies, ablations, controls
-│   ├── stats.py            # DeLong test, bootstrap CIs, calibration
-│   └── plots.py            # publication figures, one shared house style
-├── scripts/
-│   ├── run_full_analysis.py  # single entry point for the CP-AnemiC study
-│   └── make_banner.py        # README banner, generated from the data
-├── data/                   # dataset pointers (no PHI committed)
-├── results/                # figures + metric tables (regenerated)
-└── tests/                  # 62 tests, organised by failure mode
+src/pallor_hb/   dataset loaders, features, model, evaluation, statistics, plots
+scripts/         run_full_analysis.py (single entry point), figure and paper checks
+tests/           62 tests, organised by failure mode
+results/         figures and metric tables (regenerated); banner from scripts/make_banner.py
+data/            dataset pointers only; no patient data
+paper/           manuscript and supplement (see paper/README.md)
 ```
 
-## Data
+## Reproduce
 
-See [`data/README.md`](data/README.md) for the CP-AnemiC source, unpack location and integrity
-caveats. **No patient data is committed to this repo.**
+Download CP-AnemiC from [Mendeley Data](https://data.mendeley.com/datasets/m53vz6b7fx/1) and unpack it into `data/cp-anemic/` (see [data/README.md](data/README.md)).
+
+```bash
+pip install -r requirements.txt
+python3 scripts/run_full_analysis.py      # about 9 min on first run; writes results/
+python3 -m pytest tests/ -q               # 62 tests
+python3 scripts/verify_paper_numbers.py   # checks the manuscript's quoted numbers
+```
 
 ## Limitations
 
-- Skin tone, perfusion, motion, and ambient light are real confounders; the model must be validated
-  *across* skin tones or it will fail the people it most needs to serve.
-- This is a personal research/portfolio project, **not a medical device** and not for clinical use.
-- Full limitations for the CP-AnemiC study are in [FINDINGS.md](FINDINGS.md#limitations).
+- Personal research project, not peer-reviewed and not a medical device.
+- Skin tone, perfusion and ambient light are confounders; validation across skin tones is still needed.
+- Specificity at 90 % sensitivity is 0.303, too low for deployment.
+- Full list: [FINDINGS.md](FINDINGS.md#limitations).
 
-## Provenance and attribution
+## Data and licence
 
-**Data.** The CP-AnemiC dataset is third-party and public: Asare, Appiahene & Donkoh (2023),
-Mendeley Data [`m53vz6b7fx`](https://data.mendeley.com/datasets/m53vz6b7fx/1), used under its
-published licence and cited in [FINDINGS.md](FINDINGS.md#data-citation). I did not collect it. No
-dataset images or patient data are committed to this repository; the loader reads a local copy that
-each user downloads themselves.
+CP-AnemiC is third-party public data: Asare, Appiahene and Donkoh (2023), Mendeley Data [`m53vz6b7fx`](https://data.mendeley.com/datasets/m53vz6b7fx/1). No images or patient data are committed here.
 
-**What this repository contributes.** The dataset-integrity audit (duplicate detection at byte, pixel and shifted-copy
-level, and the finding that 116 final-grain duplicate groups carry conflicting haemoglobin labels), the
-leakage quantification, the mask-aware feature extraction, the evaluation design, and the controls.
-The reported AUROC is what remains after the duplicate structure and site grouping documented
-here are accounted for, which is why it sits below previously published figures on this dataset;
-it is not offered as a state-of-the-art result.
+Code is MIT licensed, see [LICENSE](LICENSE). The dataset is covered by its own terms. Independent work, not affiliated with or endorsed by UCL.
 
-**Prior work.** The published CP-AnemiC benchmark and subsequent papers using it are cited in
-FINDINGS.md. Where my numbers disagree with theirs, the disagreement is attributed to evaluation
-methodology, and the evidence needed to check that attribution is included.
-
-**Verifiability.** `python3 scripts/run_full_analysis.py` regenerates every number and figure
-deterministically (about nine minutes on first run; the alignment pass is cached thereafter), and
-`pytest tests/` runs 62 checks including adversarial leakage guards. Every claim in this repository
-can be reproduced from source, and `scripts/verify_paper_numbers.py` asserts the manuscript's 68
-quoted numbers against the analysis output.
-
-**Status.** Independent research, not affiliated with or endorsed by UCL, and not
-peer-reviewed. The preprint is on Zenodo (see below).
-
-## Paper
-
-`paper/main.pdf` is the six-page manuscript and `paper/supplement.pdf` the seven-page supplement;
-`paper/README.md` explains how they are built and checked. Preprint:
-[doi.org/10.5281/zenodo.22782147](https://doi.org/10.5281/zenodo.22782147).
-
-## License
-
-MIT, see [LICENSE](LICENSE). The CP-AnemiC dataset is **not** covered by this licence; see its own
-terms on Mendeley Data.
+Cite as: Htet, P. H. (2026). *Duplicate leakage in a public conjunctival pallor benchmark, and an honest baseline for image-based anaemia screening.* Zenodo. https://doi.org/10.5281/zenodo.22782147
